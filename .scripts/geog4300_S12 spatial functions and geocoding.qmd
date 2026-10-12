@@ -27,7 +27,7 @@ For this script, we will use the free U.S. Census geocoder to map hospitals in a
 
 ```{r}
 #| message: false
-hosp<-read_csv("data/cms_ahd_hospitals.csv") 
+hosp<-read_csv("geog4300_datascience/data/cms_ahd_hospitals.csv") 
 
 table(hosp$State)
 ```
@@ -56,6 +56,9 @@ tm_shape(hosp_geo1)+
 The ArcGIS geocoder is also available and free (within certain limits). Try geocoding the same Georgia hospitals using that one. You just need to change the method to "arcgis". How many complete entries does it give?
 
 ```{r}
+hospital_arcgis <- hosp %>%
+  filter(State == "GA") %>%
+  geocode(street = Address,city = City_Town,state = State,postalcode = ZIP_Code,method = "arcgis")
 
 ```
 
@@ -104,7 +107,7 @@ bg_tract<-blockgroup %>%
   summarise()
 
 tm_shape(bg_tract)+
-  tm_polygons(border.col = "blue")+
+  tm_polygons(border.col = "red")+
 tm_shape(st_centroid(blockgroup))+
   tm_dots()
 ```
@@ -130,11 +133,14 @@ tm_shape(tct_no_hosp)+
 How many **block groups** are NOT within a 5 mile buffer of a hospital? Adjust the code above to work with the block group dataset you downloaded. Use `ms_erase` to remove and block groups fully within the buffers. Then count the number of block group observations that are left. Lastly, sum the population of these block groups.
 
 ```{r}
-tct_no_hosp<- blockgroup %>%
+Not_5_Ml_Hsp<- blockgroup %>%
   st_transform(st_crs(hosp_buffer)) %>%
   ms_erase(hosp_buffer)
 
-sum(tct_no_hosp$estimate)
+nrow(Not_5_Ml_Hsp)
+nrow(blockgroup)
+sum(blockgroup)
+sum(Not_5_Ml_Hsp$estimate)
 ```
 
 # Masking a raster
@@ -144,17 +150,17 @@ We can also clip (or "mask" raster data). For example, here's land use data for 
 ```{r}
 library(terra)
 
-nlcd25_raw<-rast("data/nlcd_2025_seattle.tif")
+nlcd25_raw<-rast("geog4300_datascience/data/nlcd_2025_seattle.tif")
 nlcd25<-as.factor(nlcd25_raw)
 
-starbucks_seattle<-read_csv("data/brandlocations.csv") %>%
+starbucks_seattle<-read_csv("geog4300_datascience/data/brandlocations.csv") %>%
   filter(city=="Seattle" & region=="WA" & brands=="Starbucks") %>%
   st_as_sf(coords=c("X","Y"),crs=4326) %>%
   st_transform(st_crs(nlcd25))
 
 starbuck_buffer<-st_buffer(starbucks_seattle,0.05)
 
-nlcd_clip<-mask(nlcd25,starbucks_buffer)
+nlcd_clip<-mask(nlcd25,starbuck_buffer)
 ```
 
 
@@ -165,7 +171,7 @@ There are several functions in R packages that allow for distance mapping. Outsi
 #install.packages("nngeo")
 library(nngeo)
 
-blocks_hosp<-blocks %>%
+blocks_hosp<-blockgroup %>%
   st_transform(st_crs(hosp_geo1)) %>%  #Transform blocks to use the same crs as the hospital data 
   st_centroid() #change from polygons to centroids
 
@@ -188,6 +194,11 @@ Does st_nn allow you to find the distance to the THIRD closest hospital? How wou
 
 
 ```{r}
+
+blocks_hosp$Dist_Kilomete<-as.numeric(dist_calc$dist)/1000
+
+tm_shape(blocks_hosp) +
+  tm_dots("Dist_Kilomete")
 
 ```
 
