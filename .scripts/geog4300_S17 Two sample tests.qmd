@@ -13,6 +13,10 @@ Two sample t tests are relatively simple in R. Let's start by creating two sampl
 library(tidyverse)
 
 sample1<-data.frame(sample1=rnorm(50, mean=51.7, sd=6))
+
+summary(sample1$sample1)
+sd(sample1$sample1)
+
 sample2<-data.frame(sample2=rnorm(50, mean=53.4, sd=3))
 
 sample<-bind_cols(sample1,sample2) %>% #Combine the two variables
@@ -111,12 +115,21 @@ Assume the data is normal. Run the appropriate t.test and then interpret the res
 
 ```{r}
 #Code here
+
+t.test(mon, wed,paired=T)
+
+
+#It is a paired two Sample t-test. The T indicates that we have a cutoff around 10% on both ends. The p-value is not signifigant. Confidence interval goes into the negatives so that further backs that the confidence is not signifigant. 
 ```
 
 2) Motorists in two cities were surveyed about whether or not they carpooled when driving to work. In the first city, 398 motorists out of 985 answered yes. In the second, 445 of 912 did. Is there a difference in rates between these cities? State which test you used, describe your results, and interpret what they tell you about a difference between these cities.
 
 ```{r}
-#Code here
+
+City1_2<-c(398, 445)
+Citytotals<-c(985, 912)
+
+prop.test(City1_2,Citytotals)
 ```
 
 

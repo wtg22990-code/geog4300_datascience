@@ -24,7 +24,12 @@ CI.upper<-mean+error
 **You try it!** Adjust the code above for a 90% confidence interval and a sample size of only 80.
 
 ```{r}
-
+mean<-43
+se<-(6.2/sqrt(80))
+z.score<-qnorm(0.95) #This function gets the z score associated with a .975 probability
+error<-(se*z.score)
+CI.lower<-mean-error
+CI.upper<-mean+error
 ```
 
 
@@ -54,6 +59,14 @@ cps_data_south_summary<-cps_data_south %>%
   group_by(STATE) %>%
   summarise(earn_mean=mean(EARNWEEK),
             earn_sd=sd(EARNWEEK),
+            ,responses=n()
+            se=earn_sd/sqrt(responses))
+
+cps_data_region_summary<-cps_data %>%
+  filter(EARNWEEK<9000)%>%
+  group_by(Region) %>%
+  summarise(earn_mean=mean(EARNWEEK),
+            earn_sd=sd(EARNWEEK),
             responses=n(),
             se=earn_sd/sqrt(responses))
 ```
@@ -73,6 +86,11 @@ cps_data_south_summary<-cps_data_south_summary %>%
   mutate(error=z.score_upper*se,
          ci_high=earn_mean+error,
          ci_low=earn_mean-error)
+
+Region_Think<-cps_data_region_summary %>%
+  mutate(error=z.score_upper*se,
+         ci_high=earn_mean+error,
+         ci_low=earn_mean-error)
 ```
 
 We've got our confidence interval! We can visualize these by state using geom_point for the means and geom_linerange (a new geom for us) for the confidence intervals. 
@@ -81,6 +99,8 @@ We've got our confidence interval! We can visualize these by state using geom_po
 ggplot(cps_data_south_summary %>% mutate(STATE=reorder(STATE,earn_mean)))+
   geom_linerange(aes(xmin=ci_low,xmax=ci_high,y=STATE,group=STATE)) +
   geom_point(aes(x=earn_mean,y=STATE))
+
+
 ```
 
 Note that in the ggplot function we used reorder to sort states by the earn_mean variable. 
@@ -88,7 +108,9 @@ Note that in the ggplot function we used reorder to sort states by the earn_mean
 **You try it!** Calculate the confidence intervals for weekly income by census region (the Region variable). If you get that done, try to style your axes to make them more meaningful, changing the labels and showing the numeric labels as dollars. Here's one forum thread that tries to tackle that latter problem: https://forum.posit.co/t/adding-currency-dollar-sign-to-each-bar-in-a-bar-graph/142128/2
 
 ```{r}
-
+ggplot(Region_Think%>% mutate(STATE=reorder(Region,earn_mean)))+
+  geom_linerange(aes(xmin=ci_low,xmax=ci_high,y=STATE,group=STATE)) +
+  geom_point(aes(x=earn_mean,y=STATE))
 ```
 
 
@@ -98,7 +120,8 @@ Confidence intervals for proportions would require a different standard error ca
 
 ```{r}
 p<-0.6475
-se<-sqrt((.6475*(1-.6475))/399)
+n<-400
+se<-sqrt((p*(1-p))/(n-1))
 z.score<-qnorm(.975)
 moe<-se*z.score
 CI.lower<-p-moe
@@ -129,7 +152,7 @@ We can then calculate the standard error and create a CI.
 
 ```{r}
 cps_data_hisp<-cps_data_hisp %>%
-  mutate(se=sqrt((mex_pct*(1-mex_pct))/(totpop-1)),
+  mutate(se=sqrt((mex_pct*(1-mex_pct))/(totpop-1)),#This is calculating the standard error
          error=z.score*se,
          ci_high=mex_pct+error,
          ci_low=mex_pct-error)

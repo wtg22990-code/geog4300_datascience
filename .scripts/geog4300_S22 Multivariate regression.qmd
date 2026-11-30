@@ -31,45 +31,62 @@ dlsf<-read_csv("data/DLSF_data.csv") %>%
 
 tmap_mode("view")
 tm_shape(dlsf)+
-  tm_bubbles(col="AvgDLSpF")
+  tm_bubbles(col="AvgDLSpF", size=0.5)
 ```
 
 Now we can do univariate regression for each variable.
 
 ```{r}
-model_lat<-lm(AvgDLSpF~Latitude,data=dlsf)
-model_elev<-lm(AvgDLSpF~elev100,data=dlsf)
+model_lat<-lm(AvgDLSpF~Latitude,data=dlsf) #looking at this the p value is signifigant with a good faith r^2 model (latitude explains about 73% of spring frost data). Coefficient is 7.1097. every degree latitude north is roughly 1 week later. (1 unit change in x is 1 unit change in y). 
+
+model_elev<-lm(AvgDLSpF~elev100,data=dlsf) 
 model_dist<-lm(AvgDLSpF~dist50,data=dlsf)
 
+
+
 summary(model_lat)
-summary(model_elev)
-summary(model_dist)
+summary(model_elev) #Every 100 degrees of elevation is 1.5 day later spring
+summary(model_dist) #Every 50 killomerters is roughly 6 days later
 ```
 
 To do a multivariate regression, simply add more dependent variables using `+`.
 ```{r}
-model_all<-lm(AvgDLSpF~Latitude+elev100+dist50,data=dlsf)
+model_all<-lm(AvgDLSpF~Latitude+elev100+dist50,data=dlsf) #This model is putting them all together to regress them all together and see the values of the summary. 
 summary(model_all)
 
-tab_model(model_lat,model_elev,model_dist,model_all)
+#Model is 83% fit. The Lat, Elv, and Distance explain 83% of the variation of last frost. 
+
+#Pretty much any additional variables add positively to the r^2. The Adjusted R^2 is what deals with it. 
+#The * (stars) tell you the level of significance. More stars=more significant.
+#Long distance cancel eachother out if you add it (multicoliniarity) 
+
+tab_model(model_lat,model_elev,model_dist,model_all) #allows you to compare models together).
+
+#1.96 is the confidence interval around a standard error. Confidense is the top and bottom end we would still accept. 
+
+#the direction does not change, the signifigance is still there. The magnitude does all reduces by about a 3rd. 
 ```
 
 You can check for multicollinearity using the VIF test (variance inflation factor). The `vif` function is in the car package. You want values below 5
 ```{r}
 vif(model_all)
+
+model_all_LONG<-lm(AvgDLSpF~Latitude+elev100+dist50+Longitude,data=dlsf)
+
+vif(model_all_LONG) #adding Long ruins the multicoliniarity
 ```
 
 You can also just look at the correlation matrix.
 ```{r}
 dlsf_corr<-dlsf %>%
-  select(AvgDLSpF,Latitude,Elevation,DisttoCoas) %>%
+  select(AvgDLSpF,Latitude,Elevation,DisttoCoas) %>% #this graph is shwoing how they relate to one another
   st_set_geometry(NULL)
 corrplot(cor(dlsf_corr))
 ```
 
 We can check for heterosktasticity using the bptest function from the lmtest package. The null hypothesis is that the data are NOT heteroskedastic.
 ```{r}
-bptest(model_all)
+bptest(model_all) #We reject null hypothesis because P is belwo 0.05. It is heteroskedasict 
 ```
 
 Let's test for outliers. We can plot the Cook's distance generally using the code below. Reminder: the numbers for the points refer to the row numbers of the observations in the data frame.
@@ -81,7 +98,7 @@ cooks_dist<-data.frame(cooks=cooks.distance(model_all),
                        x=1:nrow(dlsf))
 cooks_mean<-mean(cooks_dist$cooks)
 
-ggplot(cooks_dist,aes(x=x,y=cooks,label=x))+
+ggplot(cooks_dist,aes(x=x,y=cooks,label=x))+ #this shows what happenes as you remove certain values and what happens. Above red line should get removed. 
   geom_point()+
   geom_text(hjust=-0.2, vjust=0)+
   geom_hline(yintercept=cooks_mean*4,col="red")
@@ -94,13 +111,13 @@ cutoff<-mean(cooks_dist$cooks)*4
 
 dlsf_outliers<-dlsf %>%
   bind_cols(cooks_dist) %>%
-  mutate(outlier=if_else(cooks>cutoff,1,0)) 
+  mutate(outlier=if_else(cooks>cutoff,"1","0")) #this is showing use where our outliers are 
 
 tm_shape(dlsf_outliers) +
-  tm_dots("outlier")
+  tm_dots("outlier", size=1)
 ```
 
-There are many ways to identify and deal with outliers. You can (1) top or bottom code them, (2) interpolate values from your model, (3) add additional control variables, or ($) remove observations if you feel they are spurious. 
+There are many ways to identify and deal with outliers. You can (1) top or bottom code them, (2) interpolate values from your model, (3) add additional control variables, or (4) remove observations if you feel they are spurious. 
 
 One easy option is to see if the model results change much if you just remove the outliers. This allows you to assess whether they change the "headline story" of your model. If they don't, you may choose to leave them be. 
 
@@ -108,7 +125,7 @@ One easy option is to see if the model results change much if you just remove th
 dlsf_no_outlier<-dlsf_outliers %>%
   filter(outlier==0)
 
-model_all1<-lm(AvgDLSpF~Latitude+elev100+dist50,data=dlsf_no_outlier)
+model_all1<-lm(AvgDLSpF~Latitude+elev100+dist50,data=dlsf_no_outlier) #we can see what happens if we change outliers
 summary(model_all1)
 summary(model_all)
 
@@ -125,9 +142,9 @@ tab_model(model_all,model_all_st)
 
 #Make Florida the reference category
 dlsf1<-dlsf %>%
-  mutate(State=factor(State,levels=c("FL","AL","GA","NC","SC","VA")))
+  mutate(State=factor(State,levels=c("FL","AL","GA","NC","SC","VA"))) #well see if adding a state boundary makes a difference 
 
-model_all_st1<-lm(AvgDLSpF~Latitude+elev100+dist50+State,data=dlsf1)
+model_all_st1<-lm(AvgDLSpF~Latitude+elev100+dist50+State,data=dlsf1) #categorical data gets turned into dummy variables that helps. Elevation got removed from significance. none of the states are signifigant so it does not really make the model any better. 
 summary(model_all_st1)
 
 tab_model(model_all_st,model_all_st1)

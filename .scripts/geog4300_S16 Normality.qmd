@@ -63,6 +63,16 @@ Go back to our census data (ACSCtyData_2022_ACS). What's the most normal variabl
 ```{r}
 acsdata<-read_csv("data/ACSCtyData_2022ACS.csv")
 
+ggplot(acsdata,aes(sample=HSGrad)) +
+  stat_qq()+
+  stat_qq_line()
 
+shapiro.test(acsdata$HSGrad) 
+
+ggplot(acsdata,aes(sample=totpop_intnet)) +
+  stat_qq()+
+  stat_qq_line()
+
+shapiro.test(acsdata$totpop_intnet) 
 ```
 

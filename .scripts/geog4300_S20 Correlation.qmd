@@ -54,7 +54,7 @@ Note that this shows both the correlation coefficient and its p value.
 We can also extract these correlations using tidy from the broom package. You can sort and filter to see which associations have the highest magnitude.
 
 ```{r}
-cor_values<-tidy(pollen_cor)
+cor_values<-tidy(Midwest_Pollen_Data)
 ```
 
 You can visualize associations using the pairs function, which is part of "base R". This creates scatterplots for every variable pair.
@@ -131,6 +131,21 @@ corrplot(correlation_matrix, order = 'AOE', cl.pos = 'n', tl.pos = 'n',
 Look at the other visualization options for `corrplot`, especially the ones available with the `corrplot.mixed` style. Try a few out based on the code above.
 
 ```{r}
+
+data(correlation_matrix)
+Z = cor(correlation_matrix[, -c(15, 17)])
+
+dist2order = function(corr, method, ...) {
+  d_corr = as.dist(1 - corr)
+  s = seriate(d_corr, method = method, ...)
+  i = get_order(s)
+  return(i)}
+
+
+corrplot(correlation_matrix, method = 'square', diag = FALSE, order = 'hclust',
+         addrect = 3, rect.col = 'blue', rect.lwd = 3, tl.pos = 'd')
+
+
 
 ```
 

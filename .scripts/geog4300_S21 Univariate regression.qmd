@@ -48,7 +48,7 @@ ggplot(pollen_data_sf,aes(sample=Betula))+
   stat_qq()+stat_qq_line()
 
 hist(pollen_data_sf$tmeanyr)
-ggplot(pollen_data_sf,aes(sample=tmeanyr))+
+ggplot(pollen_data_sf,aes(sample=tmeanyr))+ #Our x variables is kinda normal but Y is not. 
   stat_qq()+stat_qq_line()
 
 ggplot(pollen_data_sf,aes(y=Betula,x=tmeanyr))+
@@ -60,16 +60,27 @@ We can use tmap to visualize these points.
 ```{r}
 tmap_mode("view")
 tm_shape(pollen_data_sf) +
-  tm_dots("Betula",size=.2)
+  tm_bubbles("Betula",size=.4)
 
 tm_shape(pollen_data_sf) +
-  tm_dots("tmeanyr",size=.2)
+  tm_dots("tmeanyr",size=.4)
 ```
 
 Now let's create a model.
 ```{r}
-model<-lm(Betula~tmeanyr,data=pollen_data_sf)
+model<-lm(Betula~tmeanyr,data=pollen_data_sf) #This is how to make models it goes (dependent~indpendent, data set)
 summary(model)
+
+#Model coefficient:  -2.7503  (it is negative. so as temp goes down, pollen goes up 'negtive*negative')
+
+#pollen=B*temperature+standard error
+
+#We know it is signifigant if it does not inlude 0. This is all negatives so it is signifigant
+
+#Multiple R^2 is the model fit which shows how much percent the variable is expected to affect. it is about 41%. 
+
+#Look at the min and max. We want it to be close on both ends so we dont have scewed data. This shows the model is not a great
+#fit. 
 ```
 
 We can plot out the model.
@@ -83,7 +94,20 @@ abline(model)
 Create a regression model for temperature and another tree species.
 
 ```{r}
+model<-lm(Picea~tmeanyr,data=pollen_data_sf) #This is how to make models it goes (dependent~indpendent, data set)
+summary(model)
 
+plot(Picea~tmeanyr,data=pollen_data_sf)
+abline(model)
+
+hist(pollen_data_sf$Picea)
+ggplot(pollen_data_sf,aes(sample=Betula))+ #signifigance is always a yes or no. It is not very or a little signifigant. 
+  stat_qq()+stat_qq_line()
+
+summary(pollen_data_sf$Pinus) #This can help you decide if a value is actually a lot. the number means nothing without context.
+
+J_model<-lm(Juniper~tmeanyr,data=pollen_data_sf) #This is how to make models it goes (dependent~indpendent, data set)
+summary(J_model)
 ```
 
 
@@ -101,6 +125,8 @@ R comes with some diagnostic plots baked in. To see them, just plot the model. T
 
 ```{r}
 plot(model)
+
+
 ```
 
 Here's a more detailed process for looking at model diagnostics:
@@ -118,8 +144,8 @@ Map the residuals using tmap
 ```{r}
 tmap_mode("view")
 
-tm_shape(pollen_data_sf) +
-  tm_dots("residuals",size=.2)
+tm_shape(pollen_data_sf)+ #this lets you plot the residuals on a map. This does not have a random distribution. They are                                                 clustered (for picea)
+  tm_dots("residuals",size=.5)
 ```
 
 #You try it!
@@ -127,7 +153,19 @@ tm_shape(pollen_data_sf) +
 Graph and map the residuals from the model you created above for a different tree species.
 
 ```{r}
+summary(J_model)
 
+plot(J_model)
+
+pollen_data_sf$residuals<-residuals(J_model) #Pull the residuals from the model and add them to the dataset
+ggplot(pollen_data_sf,aes(sample=residuals))+
+  stat_qq()+stat_qq_line()
+shapiro.test(pollen_data_sf$residuals)
+
+tmap_mode("view")
+
+tm_shape(pollen_data_sf)+ #Residuals are the most important indication of error in a model. 
+  tm_dots("residuals",size=.5)
 ```
 
 
@@ -142,7 +180,7 @@ bptest(model)
 Is your model heteroskedastic?
 
 ```{r}
-
+bptest(J_model)
 ```
 
 
@@ -152,7 +190,7 @@ We'll use Cook's Distance to assess outliers This is adapted from: http://r-stat
 In th example below, we plot the Cooke's distance for each observation, which shows the leverage it has in the model as a whole. We then add a cutoff line that shows values four times greater than the mean. Lastly, we add labels that give the row number of each identified outlier.
 
 ```{r}
-cooks_dist<-data.frame(cooks=cooks.distance(model),x=1:nrow(pollen_data_sf))
+cooks_dist<-data.frame(cooks=cooks.distance(model),x=1:nrow(pollen_data_sf))#Any observations above the red line are outliers that need to get pulled out. 
 cooks_mean<-mean(cooks_dist$cooks)
 
 ggplot(cooks_dist,aes(x=x,y=cooks,label=x))+
@@ -172,7 +210,7 @@ pollen_data_sf_cooks<-pollen_data_sf %>%
 Where do those outliers fit in the overall distribution?
 
 ```{r}
-ggplot(pollen_data_sf_cooks,aes(y=Betula,x=tmeanyr,color=outlier))+
+ggplot(pollen_data_sf_cooks,aes(y=Picea,x=tmeanyr,color=outlier))+
   geom_point()
 ```
 
@@ -188,10 +226,10 @@ Let's run a model without the outliers to see if anything significant changes.
 ```{r}
 pollen_data_sf1<-pollen_data_sf_cooks %>%
   filter(outlier==0)
-model_rev<-lm(Betula~tmeanyr,data=pollen_data_sf1)
+model_rev<-lm(Picea~tmeanyr,data=pollen_data_sf1)
 summary(model_rev)
 
-plot(Betula~tmeanyr,data=pollen_data_sf1)
+plot(Picea~tmeanyr,data=pollen_data_sf1)
 abline(model_rev)
 ```
 
